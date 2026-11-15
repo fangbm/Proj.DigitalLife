@@ -108,7 +108,7 @@ async def setup(config, apk, provision_only=False,allow_sensitive=False):
         await phone._adb('shell','am','start','-W','-n',PACKAGE+'/.MainActivity')
         token=secrets.token_hex(32)
         await phone._adb('shell','run-as',PACKAGE,'mkdir','-p','files')
-        proc=await asyncio.create_subprocess_exec(config.adb,'-s',config.serial,'shell','run-as',PACKAGE,'tee','files/bridge.token',
+        proc=await asyncio.create_subprocess_exec(config.adb,'-s',getattr(config,'adb_target',None) or config.serial,'shell','run-as',PACKAGE,'tee','files/bridge.token',
             stdin=asyncio.subprocess.PIPE,stdout=asyncio.subprocess.DEVNULL,stderr=asyncio.subprocess.DEVNULL)
         try:await asyncio.wait_for(proc.communicate(token.encode()),10)
         finally:

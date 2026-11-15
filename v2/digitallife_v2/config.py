@@ -1,6 +1,7 @@
 """Local configuration; V1 identity files are read, never modified."""
 from dataclasses import dataclass, field
 import json
+import ipaddress
 import math
 import os
 from pathlib import Path
@@ -41,8 +42,15 @@ class Config:
     asr_model: Path | None = None
     ocr_python: Path | None = None
     visual_only_apps: tuple = ()
+    adb_target: str | None = None
 
     def __post_init__(self):
+        if self.adb_target is not None:
+            try:
+                host, port = self.adb_target.rsplit(':', 1)
+                ipaddress.IPv4Address(host)
+                if not port.isascii() or not port.isdigit() or not 1 <= int(port) <= 65535:raise ValueError()
+            except (ValueError, AttributeError):raise ValueError('ADB_TARGET_IPV4_PORT_REQUIRED') from None
         if (not re.fullmatch(r"[A-Za-z0-9_-]{1,128}", self.serial)
                 or self.serial.startswith(("-", "emulator-"))):
             raise ValueError("PHYSICAL_USB_SERIAL_REQUIRED")
@@ -126,6 +134,7 @@ class Config:
                     and media_settings.get('comments',{}).get('reply_video_comment') is True and media_settings.get('accounts',{}).get('tv.danmaku.bili')):
                 notification_defaults.append('tv.danmaku.bili')
         return cls(serial=p["serial"], identity=p["identity"],
+                   adb_target=env('ADB_TARGET', p.get('adb_target')),
                    adb=env("ADB", "adb"), data=Path(env("DATA", str(ROOT / "data"))),
                    api_base=endpoint,
                    api_key=env("API_KEY", os.getenv("PHONE_LIFE_API_KEY", "")),

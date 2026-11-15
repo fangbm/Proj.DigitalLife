@@ -49,6 +49,9 @@ class EventHub:
         cursor = self.db.execute("INSERT OR IGNORE INTO inbound_events(id,device,source_app,source_key,posted,received,expires,preview,status) VALUES(?,?,?,?,?,?,?,?,'pending')",
             (eid,self.device,raw["package"],key,posted,now,min(now+self.retention,posted+self.retention),preview))
         self.db.commit()
+        # Calls are read-only M7 events, never ordinary messages to auto-reply to.
+        from .calls import CallInbox, classify_notification
+        if classify_notification(raw):CallInbox(self.store).ingest(raw, eid)
         if cursor.rowcount:
             self.store.event("inbound_received", {"event_id": eid,"source_app":raw["package"],
                 "source_kind":raw.get('source_kind','callback'),

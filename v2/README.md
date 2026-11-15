@@ -1,6 +1,6 @@
-# DigitalLife V2 · M5 视频社交增量
+# DigitalLife V2 · M7 实时语音通话开发
 
-当前为 **2.0.0a26**，分支 `codex/v2-m6`。已处理微信真实私聊和新群 test 的语音，分别发出 9 秒与 8 秒原生回复，全文回读一致，每个会话只发一条，音频设备恢复。修复短语音/标题漏读、滚动后的气泡关联和发送观察，并支持依据实际回读为未知发送补记确认。录音中停止与父进程断开也已实测；本轮从用户确认的可见会话恢复，微信通知自动触发仍待验收，M6 未整体完成。见 [a26 微信运行接入](M6-WECHAT-RUNTIME.md)、[a23 自测](M6-WECHAT-MIXED-DIAGNOSTIC.md)、[QQ 闭环](M6-QQ-VOICE-REPLY.md) 与 [格式选择](M6-REPLY-FORMATS.md)。不导入 V1 数据。
+当前为 **2.0.0a27**，分支 `codex/v2-m7`。M7 已开始：微信／QQ 来电检测、独立通话配置、生命周期记录、只读音频清单与 Tailscale 网络 ADB 已实现，通知桥 0.6 已安装；当前没有可用的实时通话适配器，自动接听不可用。见 [M7 当前进展](M7-CALLS.md)。M6 已有私聊／test 群原生语音与真人听感证据，微信通知自动触发仍待验收，M6 未整体完成。见 [a26 微信运行接入](M6-WECHAT-RUNTIME.md)、[QQ 闭环](M6-QQ-VOICE-REPLY.md) 与 [格式选择](M6-REPLY-FORMATS.md)。不导入 V1 数据。
 
 M4 本机阶段验收保持完成：QQ / 主微信真实通知自动进入正确会话、现场身份核对及模型单次回复均已通过，主动联系、真人续聊及两端群 @ 回复证据齐全。见 [M4 最终验收](M4-FINAL-DELIVERY.md) · [M4 使用](M4.md)。按 v2.4 路线，M6 为 ASR/TTS 与语音消息，M7 为双向通话，M8 为长期运行。
 
@@ -63,6 +63,7 @@ python -m digitallife_v2 memory --profile find-x6
 | `MAX_ACTIONS` | 80 次设备输入分发；搜索选中、输入和回车分别计数 |
 | `MAX_COST` | 不设置则金额未知；设置时必须同时提供以下价格 |
 | `INPUT_PRICE`, `OUTPUT_PRICE` | 由你提供可靠的每百万 token 价格，币种必须与金额上限相同 |
+| `ADB_TARGET` | 可选无线 ADB IPv4:连接端口；保留原硬件序列号作为设备／权限／锁标识，身份检查额外核对 `ro.serialno` |
 | `ADB`, `DATA` | `adb` / `v2/data` |
 
 金额预算发送前按最大输入与输出预留，失败/用量缺失不会退还预留额度。无定价时只报告请求/token 用量，不把费用未知写成零。不能利用模型输出修改预算。输入摘要过大时减少控件与应用列表，应用按请求次数轮换展示，最终启动仍校验完整实时清单；不存在静态 App 白名单。
@@ -89,7 +90,7 @@ UIAutomator 缺少 visible/editable 字段时保留未知。标签文字可以�
 
 私有数据默认位于忽略提交的 `v2/data/`：单份 `life.sqlite3`、会话 `events.jsonl`、原子更新的 `status.json`、PNG/XML。状态包含前台、最近动作、分发/拒绝次数、用量、错误、下一次唤醒及约两秒的心跳。`stale=true` 表示心跳超过 20 秒，不能据此认定进程已正常结束。源码不附带真实截图、设备标识、密钥或数据库。
 
-事件区分 `observed`、`pending`、`action_dispatched`、`changed/unchanged`、`blocked`、`unknown`，另有内容摘要与通知记录。哈希变化只代表页面数据变化；所有业务 `achieved` 留空。时长到期使用 `completed_duration`，不能据此宣称探索成功。M2 的跨会话机制见 [M2.md](M2.md)；目标不是可执行动作队列。按新版路线，自动恢复、一小时与二十四小时留至 M6。
+事件区分 `observed`、`pending`、`action_dispatched`、`changed/unchanged`、`blocked`、`unknown`，另有内容摘要与通知记录。哈希变化只代表页面数据变化；所有业务 `achieved` 留空。时长到期使用 `completed_duration`，不能据此宣称探索成功。M2 的跨会话机制见 [M2.md](M2.md)；目标不是可执行动作队列。按 v2.4 路线，自动恢复、一小时与二十四小时留至 M8。
 
 手动十分钟后检查同一会话的真实事件和文件：
 

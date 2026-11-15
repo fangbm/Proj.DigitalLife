@@ -70,7 +70,7 @@ class PhoneController:
             timeout=25
         proc = None
         try:
-            proc = await asyncio.create_subprocess_exec(self.config.adb, "-s", self.config.serial, *args,
+            proc = await asyncio.create_subprocess_exec(self.config.adb, "-s", getattr(self.config, 'adb_target', None) or self.config.serial, *args,
                 stdin=asyncio.subprocess.DEVNULL, stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.PIPE)
             async def read(stream, limit):
                 chunks, count = [], 0
@@ -108,6 +108,8 @@ class PhoneController:
     async def identity(self):
         if (await self._text("get-state")).strip() != "device":
             raise Blocked("DEVICE_OFFLINE")
+        if getattr(self.config, 'adb_target', None) and (await self._text('shell', 'getprop', 'ro.serialno')).strip() != self.config.serial:
+            raise Blocked('DEVICE_SERIAL_CHANGED')
         properties=await self._read_batch(*[("shell","getprop",key) for key in IDENTITY])
         values = {key:value.strip() for key,value in zip(IDENTITY,properties)}
         if values != self.config.identity:

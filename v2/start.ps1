@@ -1,5 +1,5 @@
 param(
-    [ValidateSet('Doctor','Run','Status','Stop','VisionProbe','M3Probe','ReadingProbe','AudioProbe','SpeechProbe','NativeVoiceProbe','VoiceStatus','VoiceSynthesize','VoiceSend','VoiceReconcile','VoiceListen','ReplyFormatProbe','VirtualCableProbe','WechatTimedSelfProbe','WechatVoiceStatus','WechatVoiceListen','SocialReceive','M4Probe','M4Listen','M5Probe','M5Listen','GroupProbe','SocialInspect')][string]$Command = 'Run',
+    [ValidateSet('Doctor','Run','Status','Stop','VisionProbe','M3Probe','ReadingProbe','AudioProbe','SpeechProbe','NativeVoiceProbe','VoiceStatus','VoiceSynthesize','VoiceSend','VoiceReconcile','VoiceListen','ReplyFormatProbe','VirtualCableProbe','WechatTimedSelfProbe','WechatVoiceStatus','WechatVoiceListen','CallStatus','CallListen','CallAudioInventory','SocialReceive','M4Probe','M4Listen','M5Probe','M5Listen','GroupProbe','SocialInspect')][string]$Command = 'Run',
     [string]$Session = '',
     [ValidateRange(0.01,10)][double]$Minutes = 10,
     [string]$Profile = 'find-x6',
@@ -8,6 +8,7 @@ param(
     [switch]$EventsOnly,
     [switch]$ResumeProjection,
     [ValidateSet('qq','wechat','bilibili')][string]$SocialApp='qq',
+    [ValidateSet('wechat','qq')][string]$CallApp='wechat',
     [ValidateSet('auto_reply','proactive_dm')][string]$SocialKind='auto_reply',
     [string]$ResumeOutbound='',
     [string]$SocialBinding='',
@@ -52,9 +53,16 @@ if ($Command -eq 'VirtualCableProbe') {
 if ($Command -eq 'VoiceReconcile' -and ($VoiceOutbound -notmatch '^[a-f0-9]{32}$' -or $VoiceMessageId -notmatch '^-?\d+$')) { throw 'VoiceReconcile requires the original outbound ID and an actually observed native message ID.' }
 if ($Command -eq 'VoiceSend' -and -not $VoiceIntent) { throw 'VoiceSend requires a stable VoiceIntent; unknown sends are never replayed.' }
 if ($Command -in @('WechatVoiceStatus','WechatVoiceListen') -and -not $Session) { throw 'WeChat voice status/listen requires a new Session.' }
+if ($Command -eq 'CallListen' -and -not $Session) { throw 'CallListen requires a new Session.' }
+if ($Command -in @('CallStatus','CallAudioInventory') -and $Session) { throw 'Call status/inventory does not create a session.' }
 if ($PrepareOnly -and $Command -ne 'WechatTimedSelfProbe') { throw 'PrepareOnly applies only to WechatTimedSelfProbe.' }
 if ($Command -eq 'WechatTimedSelfProbe' -and (-not $Session -or -not $VoiceIntent -or -not $VoiceText)) { throw 'WechatTimedSelfProbe requires Session, VoiceIntent and VoiceText.' }
 $v2Args = @('-u','-m','digitallife_v2',$Command.ToLowerInvariant())
+if ($Command -in @('CallStatus','CallListen')) {
+    $v2Args = @('-u','-m','digitallife_v2.call_cli',@{CallStatus='status';CallListen='listen'}[$Command],'--profile',$Profile)
+    if ($Command -eq 'CallListen') { $v2Args += @('--app',$CallApp,'--minutes',$Minutes.ToString([Globalization.CultureInfo]::InvariantCulture)) }
+}
+if ($Command -eq 'CallAudioInventory') { $v2Args = @('-u','-m','digitallife_v2.audio_bridge') }
 if ($Command -in @('VoiceStatus','VoiceSynthesize','VoiceSend','VoiceReconcile')) {
     $v2Args = @('-u','-m','digitallife_v2.voice_cli',@{VoiceStatus='status';VoiceSynthesize='synthesize';VoiceSend='send';VoiceReconcile='reconcile'}[$Command],'--profile',$Profile)
     if ($VoiceText) { $v2Args += @('--text',$VoiceText) }

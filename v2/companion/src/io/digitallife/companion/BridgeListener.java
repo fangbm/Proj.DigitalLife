@@ -82,14 +82,23 @@ public class BridgeListener extends NotificationListenerService {
         if(!active() || !packages.contains(sbn.getPackageName()))return;
         if(!sbn.getUser().equals(android.os.Process.myUserHandle()))return;
         Notification n=sbn.getNotification();
-        if((n.flags&(Notification.FLAG_ONGOING_EVENT|Notification.FLAG_GROUP_SUMMARY))!=0)return;
+        boolean call="call".equals(n.category) || "missed_call".equals(n.category);
+        if((n.flags&Notification.FLAG_GROUP_SUMMARY)!=0)return;
+        // Incoming calls can be ongoing notifications; keep their public metadata.
+        if((n.flags&Notification.FLAG_ONGOING_EVENT)!=0 && !call)return;
         try {
             String title=clip(n.extras.getCharSequence(Notification.EXTRA_TITLE),100);
             CharSequence big=n.extras.getCharSequence(Notification.EXTRA_BIG_TEXT);
             String text=clip(big==null?n.extras.getCharSequence(Notification.EXTRA_TEXT):big,300);
-            String key=sha(sbn.getKey()+"|"+sbn.getPostTime()+"|"+n.when+"|"+title+"|"+text);
+            JSONArray actionTitles=new JSONArray();
+            if(call && n.actions!=null)for(int i=0;i<Math.min(8,n.actions.length);i++)actionTitles.put(clip(n.actions[i].title,80));
+            String key=sha(sbn.getKey()+"|"+sbn.getPostTime()+"|"+n.when+"|"+title+"|"+text
+                +(call?"|"+n.category+"|"+actionTitles.toString():""));
             JSONObject event=new JSONObject().put("package",sbn.getPackageName()).put("event_key",key)
                 .put("source_kind",sourceKind)
+                .put("category",n.category==null?"":n.category)
+                .put("ongoing",(n.flags&Notification.FLAG_ONGOING_EVENT)!=0)
+                .put("action_titles",actionTitles)
                 .put("content_intent_present",n.contentIntent!=null)
                 .put("creator_matches_source",n.contentIntent!=null && sbn.getPackageName().equals(n.contentIntent.getCreatorPackage()))
                 .put("route_creator_trusted",trustedRouteCreator(sbn.getPackageName(),n.contentIntent))
